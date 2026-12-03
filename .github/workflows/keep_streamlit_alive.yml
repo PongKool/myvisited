@@ -1,0 +1,62 @@
+name: Streamlit Keep Alive
+
+on:
+  schedule:
+    # Runs every 6 hours (staggered at minute 15) to keep the Streamlit app awake
+    - cron: '15 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake / Ping Streamlit App
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+          python -c "
+          from playwright.sync_api import sync_playwright
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page()
+              page.goto('https://myvisited.streamlit.app/', wait_until='domcontentloaded', timeout=60000)
+              
+              # Give the outer shell and inner iframe time to render
+              page.wait_for_timeout(8000)
+              print('Page title:', page.title())
+
+              woke_up = False
+              for frame in page.frames:
+                  wake_btn = frame.get_by_role('button', name='Yes, get this app back up!')
+                  if wake_btn.count() > 0 and wake_btn.first.is_visible():
+                      print('App was asleep. Clicking wake button...')
+                      wake_btn.first.click()
+                      wake_btn.first.wait_for(state='hidden', timeout=60000)
+                      page.wait_for_timeout(30000)
+                      print('App is now awake!')
+                      woke_up = True
+                      break
+
+              if not woke_up:
+                  print('App is already awake (or wake button was not found).')
+
+              browser.close()
+          "
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update timestamp to reset 60-day inactivity timer
+        run: |
+          if [ "$(date -u +%d)" = "01" ]; then
+            date -u > .keepalive
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .keepalive
+            git commit -m "chore: reset 60-day GitHub Actions inactivity timer" || exit 0
+            git push
+          fi
