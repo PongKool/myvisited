@@ -2,7 +2,7 @@
 
 Record and rate your visits.
 
-A lightweight Streamlit web application for logging visited places, organizing them by category, and saving ratings directly to a CSV file in this GitHub repository via PyGithub.
+A lightweight Streamlit web application for logging visited places, organizing them by category, and saving ratings directly to a CSV file in this GitHub repository via PyGithub. https://myvisited.streamlit.app/
 
 ## Repository Structure
 
